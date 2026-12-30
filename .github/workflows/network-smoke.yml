@@ -30,17 +30,15 @@ jobs:
           pip install -r requirements.txt
           pip install pytest
 
-      - name: 🌐 Run pytest network smoke (non-blocking)
-        continue-on-error: true
+      - name: Download a quote without notifications
         run: |
           set -o pipefail
-          python -m pytest -m network -q | tee pytest-network.log
+          python main.py --stocks 600519 --force-run --dry-run --no-notify --no-market-review 2>&1 | tee quick-smoke.log
 
-      - name: 🚀 Run quick smoke (non-blocking)
-        continue-on-error: true
+      - name: Verify the quote was actually stored
         run: |
           set -o pipefail
-          ./test.sh quick --no-notify | tee quick-smoke.log
+          python -m pytest -q -s .github/checks/test_quotes.py | tee pytest-network.log
 
       - name: 📤 Upload smoke logs
         if: always()

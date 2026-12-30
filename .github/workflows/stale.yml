@@ -9,6 +9,11 @@ on:
     - cron: '0 0 * * *'
   # 支持手动触发
   workflow_dispatch:
+    inputs:
+      preview:
+        description: '只预览，不评论、打标签或关闭任何 Issue 和 PR'
+        type: boolean
+        default: true
 
 permissions:
   issues: write
@@ -76,4 +81,4 @@ jobs:
           remove-stale-when-updated: true
           
           # 调试模式（设为 true 时只打印不实际操作）
-          debug-only: false
+          debug-only: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}

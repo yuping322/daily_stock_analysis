@@ -17,6 +17,10 @@ on:
           - full          # 完整分析（股票+大盘）
           - market-only   # 仅大盘复盘
           - stocks-only   # 仅股票分析
+      preview:
+        description: '仅验证行情下载，不调用模型、不创建云文档、不发通知'
+        type: boolean
+        default: false
       force_run:
         description: '强制运行（跳过交易日检查）'
         required: false
@@ -36,6 +40,7 @@ jobs:
     
     steps:
       - name: 随机延迟（避免固定时间访问）
+        if: github.event_name == 'schedule'
         run: sleep $((RANDOM % 60))  # 随机延迟0-60秒启动
       
       - name: 检出代码
@@ -56,7 +61,15 @@ jobs:
         run: |
           mkdir -p data logs reports
       
+      # Run without the analysis step's provider and notification credentials.
+      - name: 验证真实行情下载
+        if: github.event_name == 'workflow_dispatch' && inputs.preview
+        run: |
+          python main.py --stocks 600519 --force-run --dry-run --no-notify --no-market-review
+          python .github/checks/test_quotes.py
+
       - name: 执行股票分析
+        if: github.event_name != 'workflow_dispatch' || !inputs.preview
         env:
           # ==========================================
           # AI 配置
@@ -169,6 +182,9 @@ jobs:
           REALTIME_SOURCE_PRIORITY: ${{ vars.REALTIME_SOURCE_PRIORITY || 'tencent,akshare_sina,efinance,akshare_em' }}
           
         run: |
+          if [[ -z "$GEMINI_API_KEY$AIHUBMIX_KEY$OPENAI_API_KEY$ANTHROPIC_API_KEY" ]]; then
+            echo "::warning::No model key configured. AI analysis is unavailable."
+          fi
           # 判断运行模式
           MODE="${{ github.event.inputs.mode || 'full' }}"
           
